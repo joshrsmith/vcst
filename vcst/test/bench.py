@@ -124,6 +124,7 @@ class CocoTestBench(TestBench):
                     cocotb_module_location,
                     result_name=test_name.result_name,
                     defining_module=test_name.module,
+                    skip=test_name.skip,
                 )
                 for attr in getattr(obj, "vcst_attributes", []):
                     coco_test.add_attribute(CocoTestAttribute(attr, None))
@@ -172,8 +173,10 @@ class CocoTest:
         cocotb_module_location,
         result_name=None,
         defining_module=None,
+        skip=False,
     ):
         self._name = name
+        self._skip = skip
         self._result_name = name if result_name is None else result_name
         self._defining_module = defining_module
         self._top_level = cocotb_module.top_level
@@ -198,6 +201,11 @@ class CocoTest:
     def defining_module(self):
         """The name of the module defining the test if it was imported from another module, else None"""
         return self._defining_module
+
+    @property
+    def skip(self):
+        """Whether the test is marked skip=True"""
+        return self._skip
 
     @property
     def cocotb_module_file(self):

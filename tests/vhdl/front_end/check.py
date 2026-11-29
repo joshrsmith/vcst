@@ -5,7 +5,8 @@ scripts of this directory with different arguments. It checks `from_argv` and `f
 random seeds (`--seed`, `--seed repeat` and the `seed` simulation option), `--changed` with changes in the Python
 files of cocotb modules (with VUnit 5), a `COCOTB_TESTCASE` set by the user, the warning about
 `COCOTB_PDB_ON_EXCEPTION`, the coverage of tests run in parallel, tests with the same name, `run_all_in_same_sim`
-(ignored), cocotb modules with the same file name in different directories and a second cocotb module for a top level.
+(ignored), cocotb modules with the same file name in different directories, a second cocotb module for a top level,
+and tests marked `skip=True`, which are left out unless named in full, and reported in a summary and the xunit report.
 
 Usage: python check.py [-p N] [--output-path DIR]
 
@@ -361,6 +362,65 @@ rc, output, tests = run("two_modules", "run_two_modules.py")
 check(
     "a second cocotb module for a top level is refused with a clear error",
     rc != 0 and "has the cocotb module" in output and "test_other" in output and not tests,
+    output,
+)
+
+# Tests marked skip=True are left out unless named in full, and reported after VUnit's summary and in the xunit report
+SKIP_BENCH = "lib.skip_dut.other"
+SKIPPED = {f"{SKIP_BENCH}.left_out", f"{SKIP_BENCH}.also_left_out"}
+SKIP_SUMMARY = re.compile(
+    r"==== VCST Summary =+\n"
+    rf"skip {re.escape(SKIP_BENCH)}\.left_out +\(skip=True\)\n"
+    rf"skip {re.escape(SKIP_BENCH)}\.also_left_out +\(skip=True\)\n"
+    r"=+\npass 1 of 3\nskip 2 of 3\n=+\n"
+)
+for xunit_format in ("jenkins", "bamboo"):
+    rc, output, tests = run(
+        f"skip_{xunit_format}", "run_skip.py", "--no-color", "--xunit-xml-format", xunit_format
+    )
+    check(
+        f"tests marked skip=True are left out, and reported in the summary and the {xunit_format} xunit report",
+        rc == 0
+        and {name: result[0] for name, result in tests.items()}
+        == {f"{SKIP_BENCH}.runs": "passed", **dict.fromkeys(SKIPPED, "skipped")}
+        and SKIP_SUMMARY.search(output) is not None,
+        output,
+    )
+    xunit = work / f"skip_{xunit_format}" / "xunit.xml"
+    suite = ET.parse(xunit).getroot() if xunit.exists() else None
+    check(
+        f"the {xunit_format} xunit report counts the tests marked skip=True",
+        suite is not None and suite.get("tests") == "3" and suite.get("skipped") == "2",
+        xunit.read_text() if xunit.exists() else output,
+    )
+
+rc, output, tests = run("skip_named", "run_skip.py", "--no-color", f"{SKIP_BENCH}.left_out")
+check(
+    "a test marked skip=True runs when named in full, without a VCST summary",
+    rc == 0
+    and {name: result[0] for name, result in tests.items()} == {f"{SKIP_BENCH}.left_out": "passed"}
+    and "VCST Summary" not in output,
+    output,
+)
+rc, output, tests = run("skip_wildcard", "run_skip.py", "--no-color", f"{SKIP_BENCH}.*")
+check(
+    "a pattern with a wildcard leaves out the tests marked skip=True",
+    rc == 0
+    and {name: result[0] for name, result in tests.items()}
+    == {f"{SKIP_BENCH}.runs": "passed", **dict.fromkeys(SKIPPED, "skipped")}
+    and SKIP_SUMMARY.search(output) is not None,
+    output,
+)
+rc, output, tests = run("skip_other_test", "run_skip.py", "--no-color", f"{SKIP_BENCH}.runs")
+check(
+    "tests marked skip=True that the patterns don't select aren't reported",
+    rc == 0 and set(tests) == {f"{SKIP_BENCH}.runs"} and "VCST Summary" not in output,
+    output,
+)
+rc, output, _ = run("skip_list", "run_skip.py", "--list")
+check(
+    "--list leaves out the tests marked skip=True",
+    rc == 0 and f"{SKIP_BENCH}.runs" in output and not any(name in output for name in SKIPPED),
     output,
 )
 
