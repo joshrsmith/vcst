@@ -278,13 +278,22 @@ def duration(seconds):
 
 def python_incompatibility(log_path):
     """
-    Returns why a version couldn't be installed if pip says it requires another Python than the one running this
-    script, else None. Such a combination isn't supported by this Python, which isn't a failure of VCST.
+    Returns why a version couldn't be installed if pip, or cocotb's build, says it requires another Python than the one
+    running this script, else None. Such a combination isn't supported by this Python, which isn't a failure of VCST.
+    cocotb refuses to build for a Python newer than it supports (e.g. cocotb 2.0 for Python 3.14), which pip doesn't
+    know about.
     """
     marker = "Ignored the following versions that require a different python version:"
     for line in Path(log_path).read_text(errors="replace").splitlines():
         if marker in line:
             return f"needs another Python than {platform.python_version()} ({line.split(marker, 1)[1].strip()})"
+        cocotb_refusal = re.search(
+            r"(cocotb \S+ only supports a maximum Python version of \S+?)\.?$", line
+        )
+        if cocotb_refusal:
+            return (
+                f"needs another Python than {platform.python_version()} ({cocotb_refusal.group(1)})"
+            )
     return None
 
 
