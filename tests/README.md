@@ -40,7 +40,9 @@ later) is reported as not run. See `--help` for all options.
 
 The `unit` and `fake_vsim` suites don't use the simulator selected, but are run with every simulator. Without `tclsh`,
 `fake_vsim` is reported as skipped, which isn't a failure, and the tests of `unit` which need it are skipped. CI runs
-the same script, one combination per job, with GHDL and NVC.
+the same script, one combination per job, with GHDL and NVC and Python 3.12, and on GHDL also with the oldest Python
+each VUnit version supports: 3.9 with VUnit 4.7.1 and 3.11 with VUnit 5 (`OLDEST_PYTHONS` in `run_matrix.py`). The
+weekly run with the newest versions of VUnit and cocotb uses Python 3.12 and 3.14.
 
 With Riviera-PRO, `unit` also checks VCST's workaround for the old SQLite Riviera-PRO loads into the simulator, without
 running the simulator (`unit/test_old_sqlite.py`). It needs a Python that links SQLite dynamically, as most do (uv's

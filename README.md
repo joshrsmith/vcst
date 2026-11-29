@@ -11,7 +11,7 @@ VCST seeks to combine the best of both worlds. This includes inheriting VUnit's 
 The goal of VCST is to provide a proof of example concept of VUnit and Cocotb working together without a single source change to other project. This will provide a couple of benefits. First, it is an interim solutions for VUnit and Cocotb users. Second, it will shed some light on what works could be done to make cooctb and vunit even more modular. Third, it has given me an opportunity to dig more into how these tools work so I can contribute more to these amazing tools.
 
 ## Compatibility
-VCST supports VUnit 4.7.1 and VUnit 5 (pre-release), and cocotb 1.8, 1.9, 2.0 and 2.1. Any of these VUnit versions can be combined with any of these cocotb versions. The run script and the VCST interface are the same for all of them, but the cocotb test modules must be written for the installed cocotb version.
+VCST supports VUnit 4.7.1 and VUnit 5 (pre-release), and cocotb 1.8, 1.9, 2.0 and 2.1. Any of these VUnit versions can be combined with any of these cocotb versions. VCST needs Python 3.9 or later, and VUnit 5 needs Python 3.11 or later. The run script and the VCST interface are the same for all of them, but the cocotb test modules must be written for the installed cocotb version.
 
 | Simulator       | Status                | Notes                                                                  |
 |-----------------|-----------------------|------------------------------------------------------------------------|

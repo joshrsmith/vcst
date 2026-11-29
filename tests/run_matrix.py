@@ -38,6 +38,13 @@ COCOTB_VERSIONS = ["1.8.1", "1.9.2", "2.0.1", "2.1.0"]
 # into the simulator.
 QUICK = [("4.7.1", "1.8.1"), ("5.0.0.dev16", "1.9.2"), ("4.7.1", "2.0.1"), ("5.0.0.dev16", "2.1.0")]
 
+# The Python CI runs every combination with (--github-matrix), and the oldest Python each VUnit version supports, which
+# CI also runs that version with, with every cocotb version, on GHDL only: VCST supports Python 3.9 and later, VUnit 5
+# needs Python 3.11.
+CI_PYTHON = "3.12"
+OLDEST_PYTHONS = {"4.7.1": "3.9", "5.0.0.dev16": "3.11"}
+OLDEST_PYTHONS_SIMULATOR = "ghdl"
+
 # The exit code of a suite that can't run here, e.g. for lack of a display, which is not a failure (as in automake)
 SKIPPED_EXIT_CODE = 77
 
@@ -190,6 +197,13 @@ def parse_args():
         metavar="SIMULATOR",
         help="print the combinations to run with these simulators as a GitHub Actions matrix, and exit",
     )
+    parser.add_argument(
+        "--github-python",
+        nargs="+",
+        metavar="VERSION",
+        help=f"Pythons to run every combination of --github-matrix with (default: {CI_PYTHON}), besides the oldest "
+        "Python of each VUnit version",
+    )
     options = parser.parse_args()
     if options.quick and (options.vunit or options.cocotb):
         parser.error("--quick can't be combined with --vunit or --cocotb")
@@ -264,13 +278,22 @@ def duration(seconds):
 
 def python_incompatibility(log_path):
     """
-    Returns why a version couldn't be installed if pip says it requires another Python than the one running this
-    script, else None. Such a combination isn't supported by this Python, which isn't a failure of VCST.
+    Returns why a version couldn't be installed if pip, or cocotb's build, says it requires another Python than the one
+    running this script, else None. Such a combination isn't supported by this Python, which isn't a failure of VCST.
+    cocotb refuses to build for a Python newer than it supports (e.g. cocotb 2.0 for Python 3.14), which pip doesn't
+    know about.
     """
     marker = "Ignored the following versions that require a different python version:"
     for line in Path(log_path).read_text(errors="replace").splitlines():
         if marker in line:
             return f"needs another Python than {platform.python_version()} ({line.split(marker, 1)[1].strip()})"
+        cocotb_refusal = re.search(
+            r"(cocotb \S+ only supports a maximum Python version of \S+?)\.?$", line
+        )
+        if cocotb_refusal:
+            return (
+                f"needs another Python than {platform.python_version()} ({cocotb_refusal.group(1)})"
+            )
     return None
 
 
@@ -451,11 +474,22 @@ def print_log_end(log, lines=40):
 
 
 def github_matrix(options):
+    """
+    Returns the jobs CI runs as a GitHub Actions matrix: every combination with each simulator and each Python of
+    --github-python, and the combinations of a VUnit version with the oldest Python it supports, on GHDL.
+    """
     include = []
     for simulator in options.github_matrix:
         for vunit, cocotb in combinations(options):
-            if unsupported(simulator, cocotb) is None:
-                include.append({"vunit": vunit, "cocotb": cocotb, "simulator": simulator})
+            if unsupported(simulator, cocotb) is not None:
+                continue
+            pythons = list(options.github_python or [CI_PYTHON])
+            if simulator == OLDEST_PYTHONS_SIMULATOR and vunit in OLDEST_PYTHONS:
+                pythons.append(OLDEST_PYTHONS[vunit])
+            for python in dict.fromkeys(pythons):
+                include.append(
+                    {"vunit": vunit, "cocotb": cocotb, "simulator": simulator, "python": python}
+                )
     return {"include": include}
 
 
