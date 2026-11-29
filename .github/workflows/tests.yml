@@ -17,6 +17,10 @@ on:
         description: Space-separated versions of cocotb, empty for the supported ones
         type: string
         default: ""
+      python:
+        description: Space-separated versions of Python to run every combination with, empty for the one of run_matrix.py
+        type: string
+        default: ""
       newest-coverage:
         description: Check the old SQLite workaround with the newest coverage.py instead of the one pinned below
         type: boolean
@@ -32,7 +36,8 @@ permissions:
   contents: read
 
 jobs:
-  # The combinations of VUnit and cocotb versions to test come from tests/run_matrix.py, which every test job runs
+  # The combinations of VUnit and cocotb versions, and the Pythons, to test come from tests/run_matrix.py, which every
+  # test job runs
   matrix:
     name: Combinations
     runs-on: ubuntu-24.04
@@ -49,14 +54,16 @@ jobs:
         env:
           VUNIT_VERSIONS: ${{ inputs.vunit }}
           COCOTB_VERSIONS: ${{ inputs.cocotb }}
+          PYTHON_VERSIONS: ${{ inputs.python }}
         run: |
           # shellcheck disable=SC2086
           matrix=$(python3 tests/run_matrix.py --github-matrix ghdl nvc \
-            ${VUNIT_VERSIONS:+--vunit $VUNIT_VERSIONS} ${COCOTB_VERSIONS:+--cocotb $COCOTB_VERSIONS})
+            ${VUNIT_VERSIONS:+--vunit $VUNIT_VERSIONS} ${COCOTB_VERSIONS:+--cocotb $COCOTB_VERSIONS} \
+            ${PYTHON_VERSIONS:+--github-python $PYTHON_VERSIONS})
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   test:
-    name: VUnit ${{ matrix.vunit }}, cocotb ${{ matrix.cocotb }}, ${{ matrix.simulator }}
+    name: VUnit ${{ matrix.vunit }}, cocotb ${{ matrix.cocotb }}, ${{ matrix.simulator }}, Python ${{ matrix.python }}
     needs: matrix
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -77,7 +84,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
 
       - name: Install GHDL
         if: matrix.simulator == 'ghdl'
