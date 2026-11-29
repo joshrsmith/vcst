@@ -40,12 +40,14 @@ class CocotbTestName:
     The names of a cocotb test. name is the name used to select the test, which is also the name of the VUnit test,
     and result_name the name of the test in the cocotb results file. module is the name of the module defining the
     test, which cocotb 2.x selects the test by, if it is another module than the one whose tests are run, else None.
+    skip is whether the test is marked skip=True.
     """
 
-    def __init__(self, name, result_name=None, module=None):
+    def __init__(self, name, result_name=None, module=None, skip=False):
         self.name = name
         self.result_name = name if result_name is None else result_name
         self.module = module
+        self.skip = skip
 
 
 def find_cocotb_tests(module):
@@ -58,7 +60,9 @@ def find_cocotb_tests(module):
         # cocotb 2.x names a test after the module defining it, which differs for a test imported from another module
         defined_in = getattr(test, "module", module.__name__)
         return CocotbTestName(
-            test.name, module=None if defined_in == module.__name__ else defined_in
+            test.name,
+            module=None if defined_in == module.__name__ else defined_in,
+            skip=bool(getattr(test, "skip", False)),
         )
 
     found = []
@@ -70,7 +74,8 @@ def find_cocotb_tests(module):
                 found.append((obj, [cocotb2_test_name(test) for test in obj.generate_tests()]))
         elif isinstance(obj, _Cocotb1Test):
             # cocotb 1.x selects tests by their name in the module, but reports them by their __qualname__
-            found.append((obj, [CocotbTestName(attr_name, obj.__qualname__)]))
+            skip = bool(getattr(obj, "skip", False))
+            found.append((obj, [CocotbTestName(attr_name, obj.__qualname__, skip=skip)]))
     return found
 
 

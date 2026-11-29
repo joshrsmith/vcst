@@ -170,6 +170,7 @@ class WarningWithoutVUnitHook(unittest.TestCase):
     def run_main(self, changed, with_hook):
         ui = object.__new__(VCST)
         ui._changed_requested = changed
+        ui._skipped_tests = []
         output = io.StringIO()
         with contextlib.ExitStack() as stack:
             if with_hook:
@@ -180,13 +181,17 @@ class WarningWithoutVUnitHook(unittest.TestCase):
                 stack.callback(setattr, VUnit, HOOK, hook)
             main = stack.enter_context(mock.patch.object(VUnit, "main", return_value="ran"))
             stack.enter_context(contextlib.redirect_stdout(output))
-            result = ui.main(post_run="post_run")
+            self.post_run = mock.Mock()
+            result = ui.main(post_run=self.post_run)
         return result, main, output.getvalue()
 
     def test_changed_without_the_hook_warns_and_still_runs(self):
         result, main, output = self.run_main(changed=True, with_hook=False)
         self.assertEqual(result, "ran")
-        main.assert_called_once_with(post_run="post_run")
+        main.assert_called_once()
+        # VUnit gets VCST's post_run, which calls the run script's
+        main.call_args.kwargs["post_run"](results="results")
+        self.post_run.assert_called_once_with(results="results")
         self.assertIn("WARNING", output)
         self.assertIn("only considers HDL files", output)
 

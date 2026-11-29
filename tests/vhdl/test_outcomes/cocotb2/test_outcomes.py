@@ -127,7 +127,7 @@ async def zero_time(dut):
     assert _tests_run == ["zero_time"], f"zero_time ran in the same simulation as {_tests_run[:-1]}"
 
 
-# cocotb runs a test selected by name even if it is marked skip, as VCST selects every test by name
+# Left out by VCST, as cocotb only runs a test marked skip when it is selected, which VCST does for every test it runs
 @cocotb.test(skip=True)
 async def skipped(dut):
     await run_alone("skipped")
@@ -150,9 +150,9 @@ expect(
     "expect_error_raised",
     "expect_sim_failure_ended",
     "simulator_fails_after_test",
-    "skipped",
     "parametrized/value=1",
 )
+expect("not run", "skipped")
 expect(
     "failed",
     "failing_assert",

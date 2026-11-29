@@ -137,6 +137,7 @@ Every test cocotb would run from the module becomes a VUnit test, including thos
 Other behaviors:
 
 * `run_all_in_same_sim`, as an attribute of a cocotb test bench or of one of its configurations, is ignored with a warning: VCST runs each cocotb test in a simulator of its own, to select it by name.
+* A test marked `skip=True` doesn't run, as with cocotb, unless a test pattern on the command line names it in full, e.g. `python run.py lib.my_dut.my_test` (with the configuration, if any). A pattern with a wildcard, such as `lib.my_dut.*`, leaves it out, and `--list` doesn't list it. VUnit doesn't know about the tests left out, so after VUnit's summary VCST lists them, with the numbers of passed, skipped and failed tests of the whole run, and adds them to the report of `--xunit-xml` as skipped tests. Earlier versions of VCST ran these tests.
 * A test skipped while it runs (e.g. `pytest.skip()` with cocotb 2.1) passes, as a VUnit test that runs either passes or fails.
 * Tests decorated with `@vcst.test(attributes=[".my_attribute"])` instead of `@cocotb.test()` get VUnit attributes, which can be used to select tests with the `--with-attributes` and `--without-attributes` options.
 * With VUnit 5, the seed VUnit gives a test is also the cocotb random seed, so `--seed` and `--seed repeat` work for cocotb tests as for VUnit tests. A seed set with `COCOTB_RANDOM_SEED` (`RANDOM_SEED` with cocotb 1.x) takes precedence.

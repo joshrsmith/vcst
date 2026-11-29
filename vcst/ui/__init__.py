@@ -4,6 +4,7 @@ from typing import Optional
 
 import cocotb
 from vunit import VUnit
+from vunit.color_printer import COLOR_PRINTER, NO_COLOR_PRINTER
 from vunit.test.list import TestList
 
 # If a later VUnit renames or moves this, _suites_with_changed_python_files reports it
@@ -14,6 +15,7 @@ except ImportError:
 
 from ..utils.compat import COCOTB_SUPPORTS_NVC, pdb_on_exception
 from ..utils.mod_utils import import_mod, project_python_files
+from ..utils.skipped import add_to_xunit, named_in_full, print_summary
 from .library import VCSTLibrary
 
 # VUnit 4.x adds the VHDL builtins unless compile_builtins=False, VUnit 5 only when asked to
@@ -88,9 +90,15 @@ class VCST(VUnit):
         # The real paths of the files of the cocotb modules added, see _get_test_list_depending_on_change
         self._cocotb_module_files = set()
         self._changed_requested = bool(getattr(args, "changed", False))
+        # The names of the tests marked skip=True left out of the run, see _create_tests
+        self._skipped_tests = []
 
-    def main(self, *args, **kwargs):
-        """Runs VUnit, see :meth:`vunit.ui.VUnit.main`"""
+    def main(self, post_run=None):
+        """
+        Runs VUnit, see :meth:`vunit.ui.VUnit.main`. VUnit doesn't know about the cocotb tests marked skip=True that
+        VCST leaves out, so after VUnit's summary, VCST prints them with the numbers of the whole run, and adds them to
+        the xunit report (--xunit-xml), which VUnit writes after calling post_run.
+        """
         if self._changed_requested and not hasattr(VUnit, _CHANGED_HOOK):
             print(
                 "WARNING: this version of VUnit doesn't have what VCST needs to also take Python files "
@@ -106,7 +114,44 @@ class VCST(VUnit):
                 "Under VUnit the debugger waits forever for input, which hangs the run. Unset it, and debug the test "
                 "outside VUnit."
             )
-        return super().main(*args, **kwargs)
+        tests_ran = []
+
+        def vcst_post_run(results):
+            tests_ran.append(True)
+            if self._skipped_tests:
+                statuses = {name: test.status for name, test in results.get_report().tests.items()}
+                printer = NO_COLOR_PRINTER if self._args.no_color else COLOR_PRINTER
+                print_summary(printer, statuses, self._skipped_tests)
+            if post_run is not None:
+                post_run(results=results)
+
+        try:
+            return super().main(post_run=vcst_post_run)
+        finally:
+            # VUnit's main always ends with sys.exit, after writing the report if tests ran
+            if tests_ran and self._skipped_tests:
+                xunit_file = self._args.xunit_xml
+                if xunit_file and os.path.exists(xunit_file):
+                    add_to_xunit(xunit_file, self._skipped_tests)
+
+    def _create_tests(self, simulator_if):
+        """
+        Creates the tests selected on the command line, see VUnit's _create_tests, which is private. Leaves out the cocotb
+        tests marked skip=True unless they are named in full: cocotb only runs these when they are selected, but VCST
+        selects every test it runs. If VUnit no longer calls this method, or the test cases aren't as expected, these
+        tests run, which front_end/check.py notices.
+        """
+        test_list = super()._create_tests(simulator_if)
+        self._skipped_tests = [
+            suite.name
+            for suite in test_list
+            if getattr(getattr(suite, "_test_case", None), "cocotb_skip", False)
+            and not named_in_full(suite.name, self._args.test_patterns)
+        ]
+        if self._skipped_tests:
+            left_out = set(self._skipped_tests)
+            test_list.keep_matches(lambda name, attribute_names: name not in left_out)
+        return test_list
 
     def library(self, library_name: str):
         """

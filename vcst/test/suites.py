@@ -47,6 +47,11 @@ class IndependentCocoSimTestCase(IndependentSimTestCase):
         """The real path of the file of the cocotb module of the test, None if it has none"""
         return self._test.cocotb_module_file
 
+    @property
+    def cocotb_skip(self):
+        """Whether the cocotb test is marked skip=True"""
+        return self._test.skip
+
     @staticmethod
     def get_name(test, config):
         """Returns the full name of the test run with the configuration"""

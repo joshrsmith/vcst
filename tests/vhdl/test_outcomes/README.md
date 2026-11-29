@@ -21,7 +21,8 @@ cover:
 - a test that finishes without simulation time passing (`zero_time`), after which cocotb 2 quits ModelSim/Questa: in a
   simulator reused by several tests (VUnit's default), VUnit then fails to read the outcome, and VCST reports the
   outcome cocotb gives, while VUnit starts a new simulator for the next test
-- a test marked `skip=True`, which runs, as VCST selects every test by name
+- a test marked `skip=True`, which VCST leaves out, as cocotb does (`../front_end/check.py` checks how it can be run and
+  how it is reported)
 
 `test_hooks.py` runs a test in configurations that give `pre_config` and `post_check` hooks: one where both pass, and
 two where one fails.

@@ -9,8 +9,9 @@ import sys
 def main_checking_outcomes(ui, expected):
     """
     Runs ui.main() and exits with 0 only if every test has the outcome in expected, which maps full test names
-    (library.test_bench.test, with the configuration if any) to "passed", "failed" or "skipped". When tests are
-    selected on the command line, only the tests run are checked.
+    (library.test_bench.test, with the configuration if any) to "passed", "failed", "skipped" or "not run", for a
+    test that VUnit doesn't run, such as one marked skip=True. When tests are selected on the command line, only the
+    tests run are checked.
     """
     mismatches = []
     checked = []
@@ -32,7 +33,7 @@ def main_checking_outcomes(ui, expected):
 
         if full_run:
             for name in expected:
-                if name not in tests:
+                if name not in tests and expected[name] != "not run":
                     mismatches.append(f"{name}: expected {expected[name]}, but the test didn't run")
 
         checked.append(True)
