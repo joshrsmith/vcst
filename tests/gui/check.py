@@ -14,7 +14,7 @@ Checks the GUI of ModelSim/Questa and Riviera-PRO (VUnit's --gui), end to end, w
 A GUI needs an X server. The first of these that works is used: Xvfb, if it is on the PATH; the DISPLAY of the user, if
 an X client can open it; Xvfb in a podman container (tests/gui/Containerfile, built the first time, which needs network
 access), sharing the socket directory /tmp/.X11-unix with the host, so that the simulator runs on the host with its
-licence and installation. An Xvfb started here only accepts clients with a key it writes to the output directory, not
+license and installation. An Xvfb started here only accepts clients with a key it writes to the output directory, not
 other users of the machine.
 
 Usage: python check.py [-p N] [--output-path DIR]

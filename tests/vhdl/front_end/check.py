@@ -231,7 +231,7 @@ if COCOTB2:
         output,
     )
 
-# run_all_in_same_sim can't be honoured, as every cocotb test runs in a simulator of its own, so it is ignored with a
+# run_all_in_same_sim can't be honored, as every cocotb test runs in a simulator of its own, so it is ignored with a
 # warning; passed on to VUnit, it made VUnit drop the configurations added afterwards
 rc, output, tests = run("same_sim", "run_same_sim.py")
 warnings = re.findall(

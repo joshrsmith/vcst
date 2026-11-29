@@ -59,7 +59,7 @@ class CocoTestBench(TestBench):
     def set_attribute(self, name, value):
         """
         Sets an attribute of the test bench, except run_all_in_same_sim, which is ignored with a warning, as VCST can't
-        honour it.
+        honor it.
         """
         if name == "run_all_in_same_sim" and self._ignore_run_all_in_same_sim(value):
             return
