@@ -46,7 +46,7 @@ jobs:
           "$RUNNER_TEMP/wheel-test/bin/pip" install dist/*.whl
           # Not run in the checkout, where Python would import the package from the source
           cd "$RUNNER_TEMP"
-          wheel-test/bin/python -c "import vcst, importlib.metadata as m; print(vcst.__file__, m.version('vcst'))"
+          wheel-test/bin/python -c "import vcst, importlib.metadata as m; print(vcst.__file__, m.version('vcst-ng'))"
           wheel-test/bin/pip list
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

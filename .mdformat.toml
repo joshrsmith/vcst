@@ -1,0 +1,6 @@
+# mdformat (https://mdformat.readthedocs.io) settings for the Markdown files, checked by the Lint workflow
+# Paragraphs are wrapped at the line length of the Python code (see ruff in pyproject.toml)
+wrap = 100
+# Ordered lists are numbered 1., 2., 3. instead of 1. for every item
+number = true
+end_of_line = "lf"
