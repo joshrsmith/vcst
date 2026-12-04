@@ -1,69 +1,103 @@
-# vcst
-VUnit and Cocotb Smashed Together
+# VCST-NG
 
-VUnit provides a testing framework for designing and running testbenches in VHDL or System Verilog. It is robust, supports many simulators and has many features. It emphasizes continuous integration and thus has an interface that allows for ease in discovering and running tests. It abstracts many of the details of interfacing to simulators including source compilation. It is extremely popular in the hardware FOSS community and for good reason. Cocotb on the other hand provides a mechanism for writing testbenches where the actual testbench is written in python. Python is increasingly becoming a popular language for verification compared to alternatives such as SystemVerilog. Unfortunately, the primary interface to cocotb is hand crafted makefiles. This includes manually specifying source files in compile order. There is no built in support for various generic permutations. Users must script this themselves. My perception is that the front end interface to cocotb is it's biggest weakness. Others have done work to improve the situation. See [cocotb-test](https://github.com/themperek/cocotb-test) for such work. 
+VUnit and cocotb smashed together (next generation)
 
-For many users (such as myself), VUnit provides an ideal front end interface while cocotb provides an ideal framework for creating testbenches. In some ideal sense, VUnit and Cocotb are complementary. However VUnit and Cocotb have some overlap. For example both have test discovery, test execution and reporting mechanisms. However the core functionality of each is fairly distinct and *could* complement one another. Unfortunately they each are designed with somewhat contradictory philosophies. For example VUnit and Cocotb both prefer to be in charge of test execution and reporting. VUnit requires a HDL testbench that makes specific function calls. Many Cocotb users enjoy not writing any HDL at all for their testbenches.
+VCST runs [cocotb](https://www.cocotb.org) or [VUnit](https://vunit.github.io) testbenches from a
+VUnit run script. This provides the flexibility to write a testbench in VHDL or Python while
+utilizing the VUnit runner framework to select, run and report on tests.
 
-VCST seeks to combine the best of both worlds. This includes inheriting VUnit's command line interface, automatic compilation order, incremental compilation and robust test execution. VCST seeks to inherit cocotb's python interface to simulators. In addition, testbenches already designed for VUnit should also continue to work in VCST. This supports many different verification strategies all of which have a place. In large teams and large projects, it is generally not a unwise to say a specific approach is optimal. Note that Cocotb testbenches may need a small amount of extra boiler plate to be used in VCST. 
+A cocotb test module needs one extra line to be used with VCST, see Writing tests below; otherwise
+it is a normal cocotb module. Existing VUnit VHDL/Verilog testbenches are unchanged.
 
-## Goals
-The goal of VCST is to provide a proof of example concept of VUnit and Cocotb working together without a single source change to other project. This will provide a couple of benefits. First, it is an interim solutions for VUnit and Cocotb users. Second, it will shed some light on what works could be done to make cooctb and vunit even more modular. Third, it has given me an opportunity to dig more into how these tools work so I can contribute more to these amazing tools.
+This is a maintained fork of https://github.com/jwprice100/vcst, published on PyPI as `vcst-ng`. The
+Python package is still imported as `vcst`, so existing run scripts work unchanged. See
+[CHANGELOG.md](https://github.com/joshrsmith/vcst/blob/main/CHANGELOG.md) for documented changes.
+
+## Installation
+
+VCST needs Python 3.9 or later, and one of the simulators listed under Compatibility. Install it in
+a virtual environment:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install vcst-ng
+```
+
+- You can choose cocotb and VUnit dependencies at install time if you wish. For example, to use
+  another cocotb version, `pip install vcst-ng "cocotb==1.9.*"`; the cocotb test modules must be
+  written for the cocotb version installed.
+- If an older `vcst` installed from the GitHub repository is in the environment, uninstall it first
+  (`pip uninstall vcst`): both install the `vcst` package, so they can't be installed together.
+- pip installs cocotb from a prebuilt wheel on the usual platforms. If cocotb needs to be built from
+  source, it needs a C++ compiler and the Python development files (e.g. `python3-devel` on RHEL or
+  `python3-dev` on Debian and Ubuntu).
 
 ## Compatibility
-VCST supports VUnit 4.7.1 and VUnit 5 (pre-release), and cocotb 1.8, 1.9, 2.0 and 2.1. Any of these VUnit versions can be combined with any of these cocotb versions. VCST needs Python 3.9 or later, and VUnit 5 needs Python 3.11 or later. The run script and the VCST interface are the same for all of them, but the cocotb test modules must be written for the installed cocotb version.
 
-| Simulator       | Status                | Notes                                                                  |
-|-----------------|-----------------------|------------------------------------------------------------------------|
-| GHDL            | Tested in CI          | GHDL's VPI support is limited, so cocotb can't use everything with it  |
-| NVC             | Tested in CI          | Needs cocotb 1.9 or later                                              |
-| Riviera-PRO     | Tested by hand        | Full `tests/run_matrix.py` run with Riviera-PRO 2026.04, all passed    |
-| ModelSim/Questa | Tested by hand        | Full `tests/run_matrix.py` run with Questa Altera Starter FPGA Edition 2025.2 on Linux, all passed |
+VCST supports VUnit 4.7.1 and VUnit 5 (prerelease), and cocotb 1.8, 1.9, 2.0 and 2.1. Any of these
+VUnit versions can be combined with any of these cocotb versions. However, not every combination of
+Python, VUnit, cocotb, and simulator is supported. Testbench specifics required by different
+versions of cocotb or VUnit must be handled by the user.
 
-**ModelSim/Questa** was tested with that edition and version on Linux only; reports about others, and about Windows, are welcome. Known issues:
-* With cocotb 2, Questa crashes if it quits before a test ran ([cocotb#5777](https://github.com/cocotb/cocotb/issues/5777)), so VCST doesn't load cocotb for `--elaborate`, with any version of cocotb: `--elaborate` doesn't check that cocotb loads.
-* If the simulation kernel of a simulator that VUnit reuses for several tests (its default) dies, for example because of a crash in a library loaded into it, Questa doesn't answer VUnit any more and the run hangs instead of reporting a failure. If a run stops making progress, run it with `--unique-sim`, which starts a simulator for every test, and look at the output of the test that was running.
+### Simulators
 
-The GUI (`--gui`) of ModelSim/Questa and Riviera-PRO is tested by hand too. After `vunit_restart` in the GUI, Riviera-PRO runs the cocotb test again; ModelSim/Questa doesn't with cocotb 2, and with cocotb 1.x it doesn't either or the GUI hangs ([cocotb#284](https://github.com/cocotb/cocotb/issues/284)), so close the GUI and run the test again instead.
+| Simulator       | Status         | Notes                                                                                              |
+| --------------- | -------------- | -------------------------------------------------------------------------------------------------- |
+| GHDL            | Tested in CI   | GHDL's VPI support is limited, so cocotb can't use everything with it                              |
+| NVC             | Tested in CI   | Needs cocotb 1.9 or later                                                                          |
+| Riviera-PRO     | Tested by hand | Full `tests/run_matrix.py` run with Riviera-PRO 2026.04, all passed                                |
+| ModelSim/Questa | Tested by hand | Full `tests/run_matrix.py` run with Questa Altera Starter FPGA Edition 2025.2 on Linux, all passed |
 
-I invite anyone who wants to help me broaden simulator support to contribute. I also intend to add support for Icarus as well. This is bigger effort as VUnit does not support Icarus (as it does not support enough of System Verilog). VUnit's SystemVerilog testbenches would not work, but cocotb testbenches could work.
+- VCST doesn't support all simulators that VUnit supports, such as Active-HDL.
+- VUnit doesn't support Icarus Verilog or Verilator, so VCST can't either. Contributions for more
+  simulators are welcome.
+- VCST loads cocotb's interface for the language of the top level: VPI for a Verilog top level, and
+  for a VHDL top level VHPI (NVC, Riviera-PRO), FLI (ModelSim/Questa) or VPI (GHDL). It doesn't load
+  the other language's interface, so in a mixed-language design cocotb may not reach the parts
+  written in the other language.
+- ModelSim/Questa was tested with that edition and version on Linux only; reports about others, and
+  about Windows, are welcome.
 
-## Disadvantages
-There are a few disadvantages compared to use either VUnit or Cocotb by themselves. These include:
-1. Simulator Support - VUnit supports fewer simulators than cocotb. In addition I do not have access to most simulators and thus cannot ensure that other simulators work.
-2. VUnit and Cocotb are moving targets. Future versions will likely break VCST. I do intend to support VCST for some time.
-3. There isn't an official flow for the Driver Co-simulation. However I suspect the VUnit pre-simulation hooks could be used to build the necessary software prior to test execution.
+### Known Issues
 
-## Installation Instructions
-0. Be sure that Python-devel support is installed in your linux package manager eg: dnf install python3.11-devel on RHEL
-1. Create a virtual environment
-    ```bash
-    python3 -m venv path_to_virtual_environment
-    ```    
-2. Activate virtual environment 
-    ```bash
-    source path_to_virtual_environment/bin/activate
-    ```
-3. Clone repository
-4. Change working directory to root of repository 
-5. ```bash
-    pip install .
-    ```
+- VUnit and cocotb keep changing, and VCST relies on some of their internals. Future changes to
+  VUnit or cocotb may break VCST; if VCST doesn't work with the installed versions of VUnit or
+  cocotb, try installing an older one.
+- With cocotb 2, Questa crashes if it quits before a test ran
+  ([cocotb#5777](https://github.com/cocotb/cocotb/issues/5777)), so VCST doesn't load cocotb for
+  `--elaborate`, with any version of cocotb: `--elaborate` doesn't check that cocotb loads.
+- If the simulation kernel of a simulator that VUnit reuses for several tests (its default) dies,
+  for example because of a crash in a library loaded into it, Questa doesn't answer VUnit any more
+  and the run hangs instead of reporting a failure. If a run stops making progress, run it with
+  `--unique-sim`, which starts a simulator for every test, and look at the output of the test that
+  was running.
+- When using the GUI, a `vunit_restart` does not work with ModelSim/Questa when using cocotb
+  ([cocotb#284](https://github.com/cocotb/cocotb/issues/284)). The workaround is to close the GUI
+  and run the test again instead.
 
-## Creating Testbenches
-When creating HDL testbenches, the normal flow is the same. However instead of import a VUnit object from vunit to create a user interface, import a VCST object to create a user interface. Then proceed as normal to add source files, configurations to testbenches etc. 
+## Writing Tests
+
+A VCST run script is a VUnit run script that creates a `VCST` object instead of a `VUnit` object.
+Libraries, source files, test benches and configurations are added the same way as with a `VUnit`
+object.
 
 ```python
 from vcst import VCST
+
 ui = VCST.from_argv()
 ```
 
-Like VUnit before version 5, VCST adds VUnit's VHDL builtins by default. Pass `compile_builtins=False` to `from_argv` or `from_args` to leave them out, for example in order to call `ui.add_vhdl_builtins()` with arguments of your own.
+Like VUnit before version 5, VCST adds VUnit's VHDL builtins by default. Pass
+`compile_builtins=False` to `from_argv` or `from_args` to leave them out, for example in order to
+call `ui.add_vhdl_builtins()` with arguments of your own.
 
-Now to import a cocotb test module there are two steps. The cocotb module itself must call the set_top_level function defined in VCST. The set_top_level function takes in three arguments:
-1. top_level_name - Top level entity or module that this cocotb tests.
-2. top_level_type - "entity" if VHDL, "module" if verilog.
-3. top_level_library - Name of the library the top level was compiled into.
+A cocotb test module tells VCST which design it tests by calling `set_top_level` from `vcst.utils`
+with three arguments:
+
+1. `top_level` - the top level entity or module that the module tests.
+2. `top_level_type` - `"entity"` for VHDL, `"module"` for Verilog.
+3. `top_level_library` - the name of the library the top level is compiled into.
 
 For example:
 
@@ -91,33 +125,121 @@ async def reset_test(dut):
 set_top_level("counter", "entity", "lib")  # This is different than a normal cocotb testbench
 ```
 
-Once that is defined, the cocotb module can be added via the ui object.
+Then add the cocotb module to the run script with `add_cocotb_testbench`, giving the path of the
+module without `.py`. It returns a test bench, to which configurations can be added as to any VUnit
+test bench:
+
 ```python
-adder_tb = ui.add_cocotb_testbench(root / "hdl/test_adder")
+from pathlib import Path
+
+from vcst import VCST
+
+root = Path(__file__).parent
+
+ui = VCST.from_argv()
+lib = ui.add_library("lib")
+lib.add_source_files(root / "hdl" / "*.vhd")
+
+adder_tb = ui.add_cocotb_testbench(root / "test_adder")
 adder_tb.add_config(name="data_width_8", generics={"DATA_WIDTH": 8})
 adder_tb.add_config(name="data_width_16", generics={"DATA_WIDTH": 16})
+
+ui.main()
 ```
-Notice how the adder_tb can have configurations with different generics added to it, much like a normal testbench.
 
-Now you're all set. Run your run.py script like you would any vuint run script.
+## Running Tests
 
-### Running only the tests that changed
-With VUnit 5, `--changed` runs only the tests that depend on changes since they last ran. VUnit only sees HDL files, so VCST adds the Python files of a cocotb test to what it depends on: the file of its cocotb module, and the Python files of your project that your run script has loaded, which are the files your cocotb modules import. That includes packages installed in editable mode (`pip install -e`), as their files are in your source tree. A modified file reruns the tests of all cocotb modules, except that a cocotb module only reruns its own tests. Files in the standard library and in site-packages don't count, so after updating an installed package, run the tests without `--changed`.
+Run a VCST-enabled `run.py` script like any VUnit run script, e.g. `python run.py -p 4`, or
+`python run.py --list` to see the tests.
+[tests/vhdl/cocotb_examples](https://github.com/joshrsmith/vcst/blob/main/tests/vhdl/cocotb_examples)
+is a complete example.
 
-VCST can't see a Python file that is only imported while a test runs, or by a package that isn't loaded when the run script runs. To have it considered, import it in the run script. Data files that tests read aren't known either. As in VUnit, a test that failed isn't run again by `--changed` unless something it depends on changed.
+Each test in a cocotb module becomes a VUnit test, including tests generated by
+`@cocotb.parametrize` and tests imported from other modules. Each cocotb test runs in a simulation
+of its own.
 
-This relies on private parts of VUnit 5, which is still changing. If they aren't as VCST expects, it prints a warning and `--changed` selects all tests. If VUnit no longer has the method VCST extends, the warning says that `--changed` only considers HDL files, as VUnit does by itself.
+**Rules**
 
-### Coverage of the Python tests
-`COCOTB_USER_COVERAGE=1` (`COVERAGE=1` with cocotb 1.x) makes cocotb measure the Python code of the tests with coverage.py. By default every simulator writes its data to `.coverage` in its working directory, which is the same for all of them, so simulators running at once (`-p`) overwrite each other's data and the report misses lines. Have each simulator write a file of its own and combine them afterwards. Give the paths as absolute ones, as ModelSim/Questa and Riviera-PRO run in VUnit's output directory, and erase the data of the previous run first, which cocotb 2.1 would otherwise add to:
+- Test names must be unique within a module. cocotb 2 allows duplicates; VCST refuses them.
+- A top level can have only one cocotb module.
+- `run_all_in_same_sim` is ignored, with a warning.
 
-```
+**Selecting and skipping tests**
+
+- Use `@vcst.test(attributes=[".my_attribute"])` instead of `@cocotb.test()` to give a test VUnit
+  attributes, for `--with-attributes` and `--without-attributes`.
+- A test marked `skip=True` only runs when named in full on the command line, e.g.
+  `python run.py lib.my_dut.my_test` (plus the configuration, if any). Wildcards and `--list` leave
+  it out. VCST lists the skipped tests after VUnit's summary and adds them to the `--xunit-xml`
+  report.
+- A test that skips itself while running (e.g. `pytest.skip()` with cocotb 2.1) counts as passed, as
+  VUnit only knows passed and failed.
+
+**Seeds (VUnit 5)**
+
+- VUnit's seed for a test is also its cocotb random seed, so `--seed` and `--seed repeat` work.
+  `COCOTB_RANDOM_SEED` (`RANDOM_SEED` with cocotb 1.x) overrides it.
+
+**Simulator specifics**
+
+- ModelSim/Questa and Riviera-PRO load the design with access to all its signals
+  (`-voptargs=-access=rw+/.` and `+access +w -O2`), so cocotb can reach internal signals. This
+  limits optimization and can slow down large designs.
+- Riviera-PRO generics: those of a VHDL top level are passed as written, so write them in VHDL
+  syntax (e.g. `'x"00FF"'`, `"(FOO,BAR)"`); values with spaces are quoted. Lists and tuples become
+  aggregates: `["FOO", "BAR"]` becomes `(FOO,BAR)`. Strings for a Verilog top level are quoted.
+- With cocotb 2, a test that ends at time zero makes cocotb quit ModelSim/Questa. Its outcome is
+  still reported, and VUnit starts a new simulator for the next test.
+
+### Running only the Tests that Changed
+
+With VUnit 5, `--changed` runs only the tests that depend on changes since they last ran. VUnit only
+considers HDL files, so VCST extends this behavior and adds the Python files of a cocotb test
+including the file of its cocotb module, and the files your cocotb modules import. That includes
+packages installed in editable mode (`pip install -e`). If you edit a cocotb module, only its own
+tests rerun. If you edit any other Python file of your project that the run script has loaded, such
+as a helper module or a model, the tests of all cocotb modules rerun, as VCST can't tell which of
+them import it. Files in the standard library and in site-packages don't count, so after updating an
+installed package, run the tests without `--changed`.
+
+VCST can't see a Python file that is only imported while a test runs, or by a package that isn't
+loaded when the run script runs. To have it considered, import it in the run script. Data files that
+tests read aren't known either. As in VUnit, a test that failed isn't run again by `--changed`
+unless something it depends on changed.
+
+### Coverage of the Python Tests
+
+`COCOTB_USER_COVERAGE=1` (`COVERAGE=1` with cocotb 1.x) makes cocotb measure the Python code of the
+tests with [`coverage.py`](https://coverage.readthedocs.io).
+
+Here is some guidance on getting coverage with cocotb:
+
+- Set `parallel = True`. By default every simulator writes its data to `.coverage` in its working
+  directory, which is the same for all of them, so simulations running in parallel (`-p`) overwrite
+  each other's data, leaving the report incomplete. With this option each simulation writes a file
+  of its own (the `data_file` name with a unique suffix), and `coverage combine` merges them into
+  `data_file` afterwards.
+- Use absolute paths, for `data_file` and for `COVERAGE_RCFILE`. Some simulators don't run in the
+  directory you start run.py from but in VUnit's output directory, and `coverage.py` resolves
+  relative paths against the working directory of the process it runs in, which with cocotb is the
+  simulator.
+- Riviera-PRO: Riviera-PRO loads its own, older SQLite into the simulator, and `coverage.py` (7.3.2
+  and later, on Python 3.12 and later) then fails to save its data with
+  `SystemError: <method 'setconfig' of 'sqlite3.Connection' objects> returned NULL without setting an exception`.
+  VCST works around this.
+- Run `coverage erase` before the tests. cocotb 2.1 adds to the previous run's data otherwise, and
+  with Riviera-PRO it fails reading it.
+
+Example setup:
+
+```ini
 # coverage.rc
 [run]
 parallel = True
 data_file = /path/to/results/.coverage
 ```
-```
+
+```bash
 export COVERAGE_RCFILE="$PWD/coverage.rc"
 coverage erase
 COCOTB_USER_COVERAGE=1 python run.py -p 4
@@ -125,27 +247,19 @@ coverage combine
 coverage report
 ```
 
-With Riviera-PRO, coverage.py 7.3.2 and later fail to save their data on Python 3.12 and later, with or without VCST ("SystemError: <method 'setconfig' of 'sqlite3.Connection' objects> returned NULL without setting an exception"): Riviera-PRO 2026.04 loads its own SQLite, 3.25.3, into the simulator, which lacks a setting coverage.py uses. VCST works around it by removing `sqlite3.SQLITE_DBCONFIG_DEFENSIVE` in every Python that imports VCST and uses an SQLite older than 3.26, which makes coverage.py leave that setting alone; [vcst/utils/old_sqlite.py](vcst/utils/old_sqlite.py) explains why, and when it can be removed. cocotb 2.1 also reads an existing data file when the simulation starts, before VCST is imported, which still fails, so with cocotb 2.1 that file must not exist when the tests start, as with the recipe above, which erases the previous run's data first.
+### The Python Debugger
 
-### The Python debugger
-`COCOTB_PDB_ON_EXCEPTION` can't be used under VUnit: VUnit gives the simulator no input, so the debugger waits forever in the first test that raises an exception and the run hangs. VCST prints a warning when it is set to a value with which cocotb opens the debugger (with cocotb 2.0 and earlier, any value, even `0`). To debug a test with it, run the test with cocotb's own Makefiles or runner instead of VUnit.
+`COCOTB_PDB_ON_EXCEPTION` can't be used under VUnit: VUnit gives the simulator no input, so the
+debugger waits forever in the first test that raises an exception and the run hangs. VCST prints a
+warning when it is set to a value with which cocotb opens the debugger (with cocotb 2.0 and earlier,
+any value, even `0`). To debug a test with it, run the test with cocotb's own Makefiles or runner
+instead of VUnit.
 
-## Under the Hood
+## Development
 
-Every test cocotb would run from the module becomes a VUnit test, including those generated by `@cocotb.parametrize` and those imported from other modules. VUnit needs every test of a module to have a name of its own, so VCST refuses tests with the same name (which cocotb 2.x allows). A top level can have one cocotb module, and VCST refuses a second, different one.
-
-Other behaviors:
-
-* `run_all_in_same_sim`, as an attribute of a cocotb test bench or of one of its configurations, is ignored with a warning: VCST runs each cocotb test in a simulator of its own, to select it by name.
-* A test marked `skip=True` doesn't run, as with cocotb, unless a test pattern on the command line names it in full, e.g. `python run.py lib.my_dut.my_test` (with the configuration, if any). A pattern with a wildcard, such as `lib.my_dut.*`, leaves it out, and `--list` doesn't list it. VUnit doesn't know about the tests left out, so after VUnit's summary VCST lists them, with the numbers of passed, skipped and failed tests of the whole run, and adds them to the report of `--xunit-xml` as skipped tests. Earlier versions of VCST ran these tests.
-* A test skipped while it runs (e.g. `pytest.skip()` with cocotb 2.1) passes, as a VUnit test that runs either passes or fails.
-* Tests decorated with `@vcst.test(attributes=[".my_attribute"])` instead of `@cocotb.test()` get VUnit attributes, which can be used to select tests with the `--with-attributes` and `--without-attributes` options.
-* With VUnit 5, the seed VUnit gives a test is also the cocotb random seed, so `--seed` and `--seed repeat` work for cocotb tests as for VUnit tests. A seed set with `COCOTB_RANDOM_SEED` (`RANDOM_SEED` with cocotb 1.x) takes precedence.
-* With Riviera-PRO, a generic with a value of a list or tuple becomes an aggregate, e.g. `["FOO", "BAR"]` in python becomes `(FOO,BAR)` when passed to the simulator. Generics of a VHDL top level are otherwise passed to the simulator as written, as done with VUnit, so they are written as VHDL: `"FOO"` for an enumeration literal, `'x"00FF"'`, `"(FOO,BAR)"`, and quotes are only added to values containing spaces.
-* The design is loaded with access to the signals inside it, so that cocotb can read them, and they can be seen in the GUI: with read and write access to all of it on ModelSim/Questa (`-voptargs=-access=rw+/.`), as cocotb's runner does, and with `+access +w -O2` on Riviera-PRO. This limits how much the simulator optimizes the design, which can make large designs simulate slower.
-* With Riviera-PRO, strings given to a Verilog top level are quoted, as it needs for string parameters.
-* With cocotb 2, a test that ends before any simulation time passed makes cocotb quit ModelSim/Questa. VCST reports the outcome cocotb gives, and VUnit starts a new simulator for the next test.
-
-## Testing
-
-Where a cocotb test module needs different code for cocotb 1.x and 2.x, the tests in this repository have a cocotb 1.x version (in a `cocotb1` directory) and a cocotb 2.x version (in a `cocotb2` directory) of it, and the run scripts pick the one matching the installed cocotb, see `vcst.utils.compat.COCOTB2`. What each suite covers, and how to run them all with every supported combination of VUnit and cocotb, is described in [tests/README.md](tests/README.md).
+Where a cocotb test module needs different code for cocotb 1.x and 2.x, the tests in this repository
+have a cocotb 1.x version (in a `cocotb1` directory) and a cocotb 2.x version (in a `cocotb2`
+directory) of it, and the run scripts pick the one matching the installed cocotb, see
+`vcst.utils.compat.COCOTB2`. What each suite covers, and how to run them all with every supported
+combination of VUnit and cocotb, is described in
+[tests/README.md](https://github.com/joshrsmith/vcst/blob/main/tests/README.md).

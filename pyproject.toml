@@ -3,15 +3,39 @@ requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [project]
-name = "vcst"
+# Published as vcst-ng, a fork of VCST, which is imported as vcst
+name = "vcst-ng"
 dynamic = ["version"]
-description = "VUnit & cocotb smashed Together"
+description = "VUnit and cocotb smashed together: run cocotb tests from a VUnit run script"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "James Price", email = "jpwice100@gmail.com" }]
+maintainers = [{ name = "Josh Smith", email = "josh.dev@undaunted.cc" }]
 requires-python = ">=3.9"
-dependencies = ["vunit-hdl>=4.7.1,<6", "cocotb>=1.8,<3"]
+dependencies = ["vunit-hdl>=4.7.1,<6", "cocotb>=1.8,<2.2"]
+keywords = ["cocotb", "vunit", "vhdl", "verilog", "hdl", "simulation", "verification", "testbench"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+  "Topic :: Software Development :: Testing",
+]
+
+[project.urls]
+Homepage = "https://github.com/joshrsmith/vcst"
+Source = "https://github.com/joshrsmith/vcst"
+Issues = "https://github.com/joshrsmith/vcst/issues"
+Changelog = "https://github.com/joshrsmith/vcst/blob/main/CHANGELOG.md"
 
 # The version is the latest tag, e.g. v0.1.0 is 0.1.0, and a commit after it is a development version of the next one.
 # Without git metadata, e.g. a downloaded archive of the source, it is 0.0.0 instead of a failed install.
@@ -27,8 +51,6 @@ line-length = 100
 target-version = "py39"
 
 [tool.ruff.lint]
-# Errors and likely bugs (pycodestyle E4, E7 and E9, pyflakes), import sorting, bugbear, newer syntax (UP),
-# simpler comprehensions (C4) and code (SIM), subprocess.run without check= and unused noqa comments
 select = ["E4", "E7", "E9", "F", "I", "B", "UP", "C4", "SIM", "PLW1510", "RUF100"]
 
 [tool.ruff.lint.per-file-ignores]
