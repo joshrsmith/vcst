@@ -11,3 +11,13 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # The pinned tools that build the files published on PyPI (build-requirements.in)
+  - package-ecosystem: pip
+    directory: /.github
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      build-tools:
+        patterns: ["*"]
