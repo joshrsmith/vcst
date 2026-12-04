@@ -102,8 +102,10 @@ jobs:
     needs: check
     uses: ./.github/workflows/tests.yml
 
-  # Install it from there to check it before approving the upload to PyPI:
-  #   pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ vcst-ng==<version>
+  # Install it from there to check it before approving the upload to PyPI, vcst-ng alone from TestPyPI and what it
+  # depends on from PyPI, as anyone can upload a package to TestPyPI, e.g. a cocotb with a higher version:
+  #   pip install --index-url https://test.pypi.org/simple/ --no-deps vcst-ng==<version>
+  #   pip install vcst-ng==<version>
   testpypi:
     name: Publish on TestPyPI
     needs: [build, test]

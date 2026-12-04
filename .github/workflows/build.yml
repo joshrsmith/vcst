@@ -33,10 +33,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      # The tools come pinned with hashes from build-requirements.txt, and the build uses them instead of installing the
+      # newest hatchling and hatch-vcs in an isolated environment, so only the reviewed pins go into the published files
       - name: Build
         run: |
-          pip install build twine
-          python -m build
+          pip install --require-hashes --no-deps -r .github/build-requirements.txt
+          python -m build --no-isolation
           twine check --strict dist/*
 
       # Installs the wheel alone in a clean environment, to find files missing from it

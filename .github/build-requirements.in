@@ -1,0 +1,11 @@
+# The tools that build and check the files published on PyPI (build.yml), installed with --require-hashes, so that a
+# new release of any of them, or of what they depend on, changes nothing until it is pinned here. Regenerate the pins
+# with Python 3.12, as build.yml uses:
+#   pip-compile --allow-unsafe --generate-hashes --no-emit-index-url --strip-extras \
+#     --output-file=.github/build-requirements.txt .github/build-requirements.in
+# Dependabot proposes updates of the pins (dependabot.yml).
+build
+twine
+# The build backend of pyproject.toml ([build-system] requires), as build.yml builds without isolation
+hatchling
+hatch-vcs
